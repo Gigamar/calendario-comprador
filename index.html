@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+  <title>Calendário do Comprador</title>
+
+  <!-- PWA META TAGS -->
+  <meta name="theme-color" content="#0ea5e9"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Comprador"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <link rel="manifest" href="./manifest.json"/>
+
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+    html,body{height:100%;overscroll-behavior:none;}
+
+    body{
+      font-family:'Segoe UI',sans-serif;
+      background:#0f172a;
+      color:#e2e8f0;
+      min-height:100vh;
+      padding-bottom:80px; /* espaço para nav bottom */
+    }
+
+    /* ── HEADER ── */
+    .app-header{
+      background:linear-gradient(135deg,#1e3a5f,#0f766e);
+      padding:14px 16px;
+      padding-top:max(14px, env(safe-area-inset-top));
+      display:flex;
+      align-items:center;
+      gap:12px;
+      box-shadow:0 4px 20px rgba(0,0,0,0.4);
+      position:sticky;
+      top:0;
+      z-index:100;
+    }
+    .app-header .icon{font-size:1.8rem;}
+    .app-header h1{font-size:1.1rem;font-weight:700;}
+    .app-header .sub{font-size:0.72rem;color:#7dd3fc;margin-top:1px;}
+
+    /* ── INSTALL BANNER ── */
+    #install-banner{
+      background:linear-gradient(135deg,#f59e0b,#d97706);
+      padding:10px 16px;
+      display:none;
+      align-items:center;
+      gap:10px;
+      font-size:0.82rem;
+      font-weight:600;
+      color:#0f172a;
+    }
+    #install-banner button{
+      background:#0f172a;
+      color:#f59e0b;
+      border:none;
+      border-radius:6px;
+      padding:6px 12px;
+      font-size:0.78rem;
+      font-weight:700;
+      cursor:pointer;
+      white-space:nowrap;
+    }
+    #install-banner .dismiss{
+      background:none;
+      color:#0f172a;
+      font-size:1rem;
+      padding:4px 8px;
+      margin-left:auto;
+    }
+
+    /* ── BOTTOM NAV ── */
+    .bottom-nav{
+      position:fixed;
+      bottom:0;left:0;right:0;
+      background:#1e293b;
+      border-top:1px solid #334155;
+      display:flex;
+      z-index:200;
+      padding-bottom:env(safe-area-inset-bottom);
+    }
+    .nav-btn{
+      flex:1;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      padding:10px 0 8px;
+      background:none;
+      border:none;
+      color:#64748b;
+      font-size:0.65rem;
+      font-weight:600;
+      cursor:pointer;
+      transition:color 0.2s;
+      gap:3px;
+    }
+    .nav-btn .nav-icon{font-size:1.3rem;}
+    .nav-btn.active{color:#0ea5e9;}
+
+    /* ── SCREENS ── */
+    .screen{display:none;padding:16px;}
+    .screen.active{display:block;}
+
+    /* ── CARDS ── */
+    .card{
+      background:#1e293b;
+      border-radius:14px;
+      padding:16px;
+      margin-bottom:16px;
+      box-shadow:0 4px 16px rgba(0,0,0,0.3);
+    }
+    .card h3{
+      font-size:0.95rem;
+      font-weight:700;
+      color:#38bdf8;
+      margin-bottom:14px;
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+
+    /* ── CALENDÁRIO ── */
+    .cal-nav{
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      margin-bottom:14px;
+    }
+    .cal-nav h2{font-size:1.1rem;font-weight:700;color:#38bdf8;}
+    .cal-nav button{
+      background:#334155;
+      border:none;
+      color:#e2e8f0;
+      padding:8px 14px;
+      border-radius:8px;
+      cursor:pointer;
+      font-size:1rem;
+    }
+
+    .cal-grid{
+      display:grid;
+      grid-template-columns:repeat(7,1fr);
+      gap:4px;
+    }
+    .cal-day-name{
+      text-align:center;
+      font-size:0.65rem;
+      font-weight:700;
+      color:#64748b;
+      padding:4px 0;
+      text-transform:uppercase;
+    }
+    .cal-day{
+      aspect-ratio:1;
+      background:#0f172a;
+      border-radius:8px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      cursor:pointer;
+      border:2px solid transparent;
+      transition:all 0.15s;
+      position:relative;
+      padding:2px;
+    }
+    .cal-day:active{transform:scale(0.93);}
+    .cal-day.today{border-color:#0ea5e9;background:#1e3a5f;}
+    .cal-day.selected{border-color:#f59e0b;background:#292524;}
+    .cal-day.empty{background:transparent;cursor:default;pointer-events:none;}
+    .cal-day.has-event .day-dot-ind{background:#22d3ee;}
+    .cal-day.has-alert .day-dot-ind{background:#f87171;}
+
+    .day-number{
+      font-size:0.8rem;
+      font-weight:600;
+      color:#94a3b8;
+      line-height:1;
+    }
+    .cal-day.today .day-number{color:#38bdf8;}
+    .cal-day.selected .day-number{color:#f59e0b;}
+
+    .day-dot-ind{
+      width:5px;height:5px;
+      border-radius:50%;
+      background:transparent;
+      margin-top:3px;
+    }
+
+    /* ── FORM ── */
+    .form-group{margin-bottom:12px;}
+    .form-group label{
+      display:block;
+      font-size:0.72rem;
+      color:#94a3b8;
+      margin-bottom:4px;
+      font-weight:700;
+      text-transform:uppercase;
+      letter-spacing:0.4px;
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea{
+      width:100%;
+      background:#0f172a;
+      border:1px solid #334155;
+      color:#e2e8f0;
+      border-radius:8px;
+      padding:10px 12px;
+      font-size:0.9rem;
+      outline:none;
+      -webkit-appearance:none;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus{border-color:#0ea5e9;}
+    .form-group textarea{resize:vertical;min-height:70px;}
+
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+    .btn-primary{
+      width:100%;
+      background:linear-gradient(135deg,#0ea5e9,#0284c7);
+      border:none;
+      color:#fff;
+      padding:13px;
+      border-radius:10px;
+      font-size:0.95rem;
+      font-weight:700;
+      cursor:pointer;
+      margin-top:4px;
+    }
+    .btn-primary:active{opacity:0.8;}
+
+    /* ── TABS ── */
+    .tabs{display:flex;gap:6px;margin-bottom:14px;}
+    .tab-btn{
+      flex:1;
+      background:#0f172a;
+      border:1px solid #334155;
+      color:#94a3b8;
+      padding:8px 4px;
+      border-radius:8px;
+      font-size:0.75rem;
+      cursor:pointer;
+      font-weight:700;
+      transition:all 0.2s;
+    }
+    .tab-btn.active{background:#0ea5e9;color:#fff;border-color:#0ea5e9;}
+
+    /* ── SELECTED DATE ── */
+    .selected-date-label{
+      font-size:0.8rem;
+      color:#f59e0b;
+      margin-bottom:12px;
+      font-weight:600;
+      background:#1c1917;
+      padding:8px 12px;
+      border-radius:8px;
+      border-left:3px solid #f59e0b;
+    }
+
+    /* ── EVENTOS ── */
+    .event-item{
+      background:#0f172a;
+      border-radius:10px;
+      padding:12px;
+      margin-bottom:10px;
+      border-left:4px solid #0ea5e9;
+    }
+    .event-item.sazonal{border-left-color:#f59e0b;}
+    .event-item.tarefa{border-left-color:#a78bfa;}
+    .event-item.alerta{border-left-color:#f87171;}
+
+    .ev-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+    .ev-title{font-size:0.88rem;font-weight:700;color:#e2e8f0;flex:1;}
+    .ev-date{font-size:0.7rem;color:#64748b;font-weight:600;white-space:nowrap;}
+
+    .ev-meta{
+      display:flex;
+      flex-wrap:wrap;
+      gap:4px;
+      margin-top:6px;
+    }
+    .ev-tag{
+      font-size:0.7rem;
+      background:#1e293b;
+      border-radius:4px;
+      padding:2px 6px;
+      color:#94a3b8;
+    }
+    .ev-obs{font-size:0.72rem;color:#64748b;margin-top:5px;}
+
+    .ev-actions{display:flex;gap:6px;margin-top:8px;}
+    .ev-actions button{
+      background:#334155;
+      border:none;
+      color:#e2e8f0;
+      border-radius:6px;
+      padding:4px 10px;
+      font-size:0.75rem;
+      cursor:pointer;
+    }
+    .ev-actions .del{background:#7f1d1d;color:#fca5a5;}
+
+    .badge-tipo{
+      font-size:0.65rem;
+      padding:2px 6px;
+      border-radius:20px;
+      font-weight:700;
+      white-space:nowrap;
+    }
+    .badge-compra{background:#164e63;color:#67e8f9;}
+    .badge-sazonal{background:#7c2d12;color:#fdba74;}
+    .badge-tarefa{background:#2e1065;color:#c4b5fd;}
+
+    .alert-tag{
+      font-size:0.7rem;
+      color:#f87171;
+      font-weight:700;
+      display:block;
+      margin-top:2px;
+    }
+
+    /* ── EMPTY STATE ── */
+    .empty-state{
+      text-align:center;
+      color:#475569;
+      font-size:0.85rem;
+      padding:24px 0;
+    }
+    .empty-state .es-icon{font-size:2.5rem;display:block;margin-bottom:8px;}
+
+    /* ── TOAST ── */
+    #toast-container{
+      position:fixed;
+      top:80px;right:12px;
+      z-index:9999;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+      max-width:320px;
+    }
+    .toast{
+      background:#1e293b;
+      border-radius:10px;
+      padding:12px 14px;
+      box-shadow:0 8px 24px rgba(0,0,0,0.5);
+      display:flex;
+      gap:10px;
+      align-items:flex-start;
+      animation:slideIn 0.3s ease;
+      border-left:4px solid #0ea5e9;
+    }
+    .toast.alert-toast{border-left-color:#f87171;}
+    .toast.warn-toast{border-left-color:#f59e0b;}
+    .toast.success-toast{border-left-color:#22c55e;}
+    .toast-icon{font-size:1.2rem;}
+    .toast-body{flex:1;}
+    .toast-title{font-size:0.82rem;font-weight:700;color:#e2e8f0;}
+    .toast-msg{font-size:0.75rem;color:#94a3b8;margin-top:2px;}
+    .toast-close{background:none;border:none;color:#64748b;cursor:pointer;font-size:0.9rem;padding:0;}
+    @keyframes slideIn{
+      from{transform:translateX(110%);opacity:0;}
+      to{transform:translateX(0);opacity:1;}
+    }
+
+    /* ── MODAL ── */
+    .modal-overlay{
+      display:none;
+      position:fixed;inset:0;
+      background:rgba(0,0,0,0.75);
+      z-index:10000;
+      align-items:flex-end;
+      justify-content:center;
+      padding:0;
+    }
+    .modal-overlay.open{display:flex;}
+    .modal{
+      background:#1e293b;
+      border-radius:20px 20px 0 0;
+      padding:20px 16px;
+      padding-bottom:max(20px,env(safe-area-inset-bottom));
+      width:100%;
+      max-height:90vh;
+      overflow-y:auto;
+      box-shadow:0 -8px 40px rgba(0,0,0,0.6);
+    }
+    .modal-handle{
+      width:40px;height:4px;
+      background:#334155;
+      border-radius:2px;
+      margin:0 auto 16px;
+    }
+    .modal h3{color:#f59e0b;font-size:1rem;margin-bottom:14px;}
+    .modal-actions{display:flex;gap:10px;margin-top:14px;}
+    .btn-cancel{
+      flex:1;background:#334155;border:none;
+      color:#e2e8f0;padding:12px;border-radius:8px;
+      cursor:pointer;font-weight:600;font-size:0.9rem;
+    }
+    .btn-save{
+      flex:1;background:#f59e0b;border:none;
+      color:#0f172a;padding:12px;border-radius:8px;
+      cursor:pointer;font-weight:700;font-size:0.9rem;
+    }
+
+    /* ── DASHBOARD ── */
+    .stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;}
+    .stat-card{
+      background:#0f172a;
+      border-radius:12px;
+      padding:14px;
+      text-align:center;
+    }
+    .stat-card .stat-num{
+      font-size:1.8rem;
+      font-weight:800;
+      color:#38bdf8;
+      line-height:1;
+    }
+    .stat-card .stat-label{
+      font-size:0.72rem;
+      color:#64748b;
+      margin-top:4px;
+      font-weight:600;
+      text-transform:uppercase;
+    }
+    .stat-card.alert-stat .stat-num{color:#f87171;}
+    .stat-card.ok-stat .stat-num{color:#22c55e;}
+
+    .mes-title{
+      font-size:0.8rem;
+      font-weight:700;
+      color:#64748b;
+      text-transform:uppercase;
+      letter-spacing:0.5px;
+      margin:14px 0 8px;
+    }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar{width:4px;}
+    ::-webkit-scrollbar-track{background:#0f172a;}
+    ::-webkit-scrollbar-thumb{background:#334155;border-radius:2px;}
+  </style>
+</head>
+<body>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+<!-- HEADER -->
+<div class="app-header">
+  <div class="icon">🛒</div>
+  <div>
+    <h1>Calendário do Comprador</h1>
+    <div class="sub">Supermercado · Gestão de Compras</div>
+  </div>
+</div>
+
+<!-- INSTALL BANNER -->
+<div id="install-banner">
+  <span>📲</span>
+  <span>Instalar como APP no celular!</span>
+  <button id="install-btn">Instalar</button>
+  <button class="dismiss" id="dismiss-install">✕</button>
+</div>
+
+<!-- ══ TELA: CALENDÁRIO ══ -->
+<div class="screen active" id="screen-calendar">
+  <div class="card">
+    <div class="cal-nav">
+      <button id="prevMonth">&#8592;</button>
+      <h2 id="cal-title"></h2>
+      <button id="nextMonth">&#8594;</button>
+    </div>
+    <div class="cal-grid" id="cal-grid"></div>
+  </div>
+
+  <!-- EVENTOS DO DIA SELECIONADO -->
+  <div class="card" id="day-events-card" style="display:none;">
+    <h3 id="day-events-title">📋 Eventos do dia</h3>
+    <div id="day-events-list"></div>
+  </div>
+</div>
+
+<!-- ══ TELA: ADICIONAR ══ -->
+<div class="screen" id="screen-add">
+  <div class="card">
+    <h3>➕ Novo Evento</h3>
+
+    <div class="form-group">
+      <label>Data do Evento</label>
+      <input type="date" id="f-data"/>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="setTipo('compra',this)">🛒 Compra</button>
+      <button class="tab-btn" onclick="setTipo('sazonal',this)">📅 Sazonal</button>
+      <button class="tab-btn" onclick="setTipo('tarefa',this)">✅ Tarefa</button>
+    </div>
+
+    <div class="form-group">
+      <label>Título / Descrição *</label>
+      <input type="text" id="f-titulo" placeholder="Ex: Pedido de bebidas para Páscoa"/>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Fornecedor</label>
+        <input type="text" id="f-fornecedor" placeholder="Ex: Ambev"/>
+      </div>
+      <div class="form-group">
+        <label>Produto</label>
+        <input type="text" id="f-produto" placeholder="Ex: Cerveja Lata"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Quantidade</label>
+        <input type="text" id="f-qtd" placeholder="Ex: 500 cx"/>
+      </div>
+      <div class="form-group">
+        <label>Valor Estimado</label>
+        <input type="text" id="f-valor" placeholder="R$ 0,00"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Observações</label>
+      <textarea id="f-obs" placeholder="Prazo de entrega, condições de pagamento..."></textarea>
+    </div>
+
+    <button class="btn-primary" onclick="addEvento()">💾 Salvar Evento</button>
+  </div>
+</div>
+
+<!-- ══ TELA: LISTA ══ -->
+<div class="screen" id="screen-list">
+  <div class="card">
+    <h3>📋 Todos os Eventos</h3>
+    <div class="form-group">
+      <input type="text" id="search-input" placeholder="🔍 Buscar por título, fornecedor, produto..."
+             oninput="renderFullList()"/>
+    </div>
+    <div id="full-event-list"></div>
+  </div>
+</div>
+
+<!-- ══ TELA: DASHBOARD ══ -->
+<div class="screen" id="screen-dash">
+  <div class="card">
+    <h3>📊 Painel Geral</h3>
+    <div class="stats-grid" id="stats-grid"></div>
+  </div>
+  <div class="card">
+    <h3>🔔 Alertas — Próximos 7 dias</h3>
+    <div id="dash-alerts"></div>
+  </div>
+  <div class="card">
+    <h3>📅 Este Mês</h3>
+    <div id="dash-month"></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="navigate('calendar',this)">
+    <span class="nav-icon">📅</span>Calendário
+  </button>
+  <button class="nav-btn" onclick="navigate('add',this)">
+    <span class="nav-icon">➕</span>Adicionar
+  </button>
+  <button class="nav-btn" onclick="navigate('list',this)">
+    <span class="nav-icon">📋</span>Eventos
+  </button>
+  <button class="nav-btn" onclick="navigate('dash',this)">
+    <span class="nav-icon">📊</span>Painel
+  </button>
+</nav>
+
+<!-- MODAL DE EDIÇÃO -->
+<div class="modal-overlay" id="modal-edit">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <h3>✏️ Editar Evento</h3>
+    <input type="hidden" id="edit-id"/>
+    <div class="form-group">
+      <label>Data</label>
+      <input type="date" id="edit-data"/>
+    </div>
+    <div class="form-group">
+      <label>Título</label>
+      <input type="text" id="edit-titulo"/>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Fornecedor</label>
+        <input type="text" id="edit-fornecedor"/>
+      </div>
+      <div class="form-group">
+        <label>Produto</label>
+        <input type="text" id="edit-produto"/>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Quantidade</label>
+        <input type="text" id="edit-qtd"/>
+      </div>
+      <div class="form-group">
+        <label>Valor</label>
+        <input type="text" id="edit-valor"/>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Observações</label>
+      <textarea id="edit-obs"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancelar</button>
+      <button class="btn-save" onclick="saveEdit()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// SERVICE WORKER REGISTRATION
+// ════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js')
+    .then(() => console.log('SW registrado ✅'))
+    .catch(err => console.log('SW erro:', err));
+}
+
+// ════════════════════════════════════════════
+// PWA INSTALL
+// ════════════════════════════════════════════
+let deferredPrompt = null;
+
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+
+document.getElementById('install-btn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') showToast('✅ APP Instalado!', 'Acesse pelo ícone na tela inicial.', 'success');
+  deferredPrompt = null;
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+document.getElementById('dismiss-install').addEventListener('click', () => {
+  document.getElementById('install-banner').style.display = 'none';
+});
+
+// ════════════════════════════════════════════
+// ESTADO
+// ════════════════════════════════════════════
+let currentYear  = new Date().getFullYear();
+let currentMonth = new Date().getMonth();
+let selectedDate = null;
+let currentTipo  = 'compra';
+
+const MONTHS = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho',
+                'Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+const DAYS   = ['D','S','T','Q','Q','S','S'];
+
+// ════════════════════════════════════════════
+// STORAGE
+// ════════════════════════════════════════════
+function getEventos() {
+  return JSON.parse(localStorage.getItem('superEventos') || '[]');
+}
+function saveEventos(ev) {
+  localStorage.setItem('superEventos', JSON.stringify(ev));
+}
+function formatDate(y, m, d) {
+  return `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+function formatDateBR(str) {
+  if (!str) return '';
+  const [y,m,d] = str.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+// ════════════════════════════════════════════
+// NAVEGAÇÃO
+// ════════════════════════════════════════════
+function navigate(screen, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`screen-${screen}`).classList.add('active');
+  btn.classList.add('active');
+
+  if (screen === 'list')     renderFullList();
+  if (screen === 'dash')     renderDashboard();
+  if (screen === 'calendar') renderCalendar();
+}
+
+// ════════════════════════════════════════════
+// TIPO
+// ════════════════════════════════════════════
+function setTipo(tipo, btn) {
+  currentTipo = tipo;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+// ════════════════════════════════════════════
+// CALENDÁRIO
+// ════════════════════════════════════════════
+function renderCalendar() {
+  const grid  = document.getElementById('cal-grid');
+  const title = document.getElementById('cal-title');
+  grid.innerHTML = '';
+  title.textContent = `${MONTHS[currentMonth]} ${currentYear}`;
+
+  DAYS.forEach(d => {
+    const el = document.createElement('div');
+    el.className = 'cal-day-name';
+    el.textContent = d;
+    grid.appendChild(el);
+  });
+
+  const firstDay    = new Date(currentYear, currentMonth, 1).getDay();
+  const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+  const today       = new Date();
+  const eventos     = getEventos();
+
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  const tomorrowStr = formatDate(tomorrow.getFullYear(), tomorrow.getMonth(), tomorrow.getDate());
+
+  for (let i = 0; i < firstDay; i++) {
+    const el = document.createElement('div');
+    el.className = 'cal-day empty';
+    grid.appendChild(el);
+  }
+
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = formatDate(currentYear, currentMonth, d);
+    const dayEl   = document.createElement('div');
+    dayEl.className = 'cal-day';
+
+    const isToday = (today.getFullYear() === currentYear &&
+                     today.getMonth()    === currentMonth &&
+                     today.getDate()     === d);
+    if (isToday)             dayEl.classList.add('today');
+    if (selectedDate === dateStr) dayEl.classList.add('selected');
+
+    const evDia = eventos.filter(e => e.data === dateStr);
+    const dotEl = document.createElement('div');
+    dotEl.className = 'day-dot-ind';
+
+    if (evDia.length > 0) {
+      if (dateStr === tomorrowStr) dayEl.classList.add('has-alert');
+      else                         dayEl.classList.add('has-event');
+    }
+
+    const numEl = document.createElement('div');
+    numEl.className = 'day-number';
+    numEl.textContent = d;
+    dayEl.appendChild(numEl);
+    dayEl.appendChild(dotEl);
+
+    dayEl.addEventListener('click', () => {
+      selectedDate = dateStr;
+      document.getElementById('f-data').value = dateStr;
+      renderCalendar();
+      renderDayEvents(dateStr);
+    });
+
+    grid.appendChild(dayEl);
+  }
+}
+
+function renderDayEvents(dateStr) {
+  const card    = document.getElementById('day-events-card');
+  const title   = document.getElementById('day-events-title');
+  const listEl  = document.getElementById('day-events-list');
+  const eventos = getEventos().filter(e => e.data === dateStr);
+
+  title.textContent = `📋 ${formatDateBR(dateStr)}`;
+
+  if (eventos.length === 0) {
+    listEl.innerHTML = `<div class="empty-state"><span class="es-icon">📭</span>Nenhum evento neste dia.<br>Toque em ➕ para adicionar.</div>`;
+  } else {
+    listEl.innerHTML = eventos.map(ev => buildEventHTML(ev)).join('');
+  }
+  card.style.display = 'block';
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ════════════════════════════════════════════
+// ADICIONAR EVENTO
+// ════════════════════════════════════════════
+function addEvento() {
+  const titulo = document.getElementById('f-titulo').value.trim();
+  const data   = document.getElementById('f-data').value;
+
+  if (!titulo) { showToast('⚠️','Preencha o título do evento.','warn'); return; }
+  if (!data)   { showToast('⚠️','Selecione uma data.','warn'); return; }
+
+  const ev = {
+    id:         Date.now(),
+    data,
+    tipo:       currentTipo,
+    titulo,
+    fornecedor: document.getElementById('f-fornecedor').value.trim(),
+    produto:    document.getElementById('f-produto').value.trim(),
+    qtd:        document.getElementById('f-qtd').value.trim(),
+    valor:      document.getElementById('f-valor').value.trim(),
+    obs:        document.getElementById('f-obs').value.trim(),
+  };
+
+  const eventos = getEventos();
+  eventos.push(ev);
+  saveEventos(eventos);
+
+  ['f-titulo','f-fornecedor','f-produto','f-qtd','f-valor','f-obs']
+    .forEach(id => document.getElementById(id).value = '');
+
+  showToast('✅ Salvo!', `"${titulo}" adicionado.`, 'success');
+
+  // Agenda notificação
+  scheduleNotification(ev);
+
+  // Volta para o calendário
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-calendar').classList.add('active');
+  document.querySelector('.nav-btn').classList.add('active');
+  selectedDate = data;
+  renderCalendar();
+  renderDayEvents(data);
+}
+
+// ════════════════════════════════════════════
+// BUILD EVENT HTML
+// ════════════════════════════════════════════
+function buildEventHTML(ev) {
+  const today    = new Date(); today.setHours(0,0,0,0);
+  const evDate   = new Date(ev.data + 'T00:00:00');
+  const diffDays = Math.round((evDate - today) / 86400000);
+
+  const tipoLabel = { compra:'🛒 Compra', sazonal:'📅 Sazonal', tarefa:'✅ Tarefa' }[ev.tipo] || ev.tipo;
+  const badgeClass= { compra:'badge-compra', sazonal:'badge-sazonal', tarefa:'badge-tarefa' }[ev.tipo];
+
+  const alertTag = diffDays === 1
+    ? `<span class="alert-tag">🔔 AMANHÃ — Verifique seu estoque!</span>` : '';
+  const diffLabel = diffDays === 0 ? '🔴 Hoje' :
+                    diffDays === 1 ? '🟡 Amanhã' :
+                    diffDays  < 0  ? `⚫ Há ${Math.abs(diffDays)}d` :
+                                     `🟢 Em ${diffDays}d`;
+
+  return `
+    <div class="event-item ${ev.tipo} ${diffDays===1?'alerta':''}">
+      <div class="ev-header">
+        <div class="ev-title">${ev.titulo} <span class="badge-tipo ${badgeClass}">${tipoLabel}</span></div>
+        <div class="ev-date">${formatDateBR(ev.data)}<br><small>${diffLabel}</small></div>
+      </div>
+      ${alertTag}
+      <div class="ev-meta">
+        ${ev.fornecedor ? `<span class="ev-tag">🏭 ${ev.fornecedor}</span>` : ''}
+        ${ev.produto    ? `<span class="ev-tag">📦 ${ev.produto}</span>` : ''}
+        ${ev.qtd        ? `<span class="ev-tag">📊 ${ev.qtd}</span>` : ''}
+        ${ev.valor      ? `<span class="ev-tag">💰 ${ev.valor}</span>` : ''}
+      </div>
+      ${ev.obs ? `<div class="ev-obs">📝 ${ev.obs}</div>` : ''}
+      <div class="ev-actions">
+        <button onclick="openEdit(${ev.id})">✏️ Editar</button>
+        <button class="del" onclick="deleteEvento(${ev.id})">🗑️ Excluir</button>
+      </div>
+    </div>`;
+}
+
+// ════════════════════════════════════════════
+// LISTA COMPLETA
+// ════════════════════════════════════════════
+function renderFullList() {
+  const listEl  = document.getElementById('full-event-list');
+  const search  = document.getElementById('search-input').value.toLowerCase();
+  const today   = new Date(); today.setHours(0,0,0,0);
+
+  let eventos = getEventos().sort((a, b) => a.data.localeCompare(b.data));
+
+  if (search) {
+    eventos = eventos.filter(e =>
+      e.titulo.toLowerCase().includes(search)      ||
+      (e.fornecedor||'').toLowerCase().includes(search) ||
+      (e.produto||'').toLowerCase().includes(search)
+    );
+  }
+
+  if (eventos.length === 0) {
+    listEl.innerHTML = `<div class="empty-state"><span class="es-icon">🔍</span>Nenhum evento encontrado.</div>`;
+    return;
+  }
+
+  // Agrupa por mês
+  const grupos = {};
+  eventos.forEach(ev => {
+    const key = ev.data.substring(0,7);
+    if (!grupos[key]) grupos[key] = [];
+    grupos[key].push(ev);
+  });
+
+  listEl.innerHTML = Object.entries(grupos).map(([key, evs]) => {
+    const [y,m] = key.split('-');
+    return `
+      <div class="mes-title">${MONTHS[parseInt(m)-1]} ${y}</div>
+      ${evs.map(ev => buildEventHTML(ev)).join('')}`;
+  }).join('');
+}
+
+// ════════════════════════════════════════════
+// DASHBOARD
+// ════════════════════════════════════════════
+function renderDashboard() {
+  const eventos = getEventos();
+  const today   = new Date(); today.setHours(0,0,0,0);
+  const in7     = new Date(today); in7.setDate(today.getDate() + 7);
+
+  const futuros = eventos.filter(e => new Date(e.data+'T00:00:00') >= today);
+  const alertas = eventos.filter(e => {
+    const d = new Date(e.data+'T00:00:00');
+    return d >= today && d <= in7;
+  });
+  const compras = futuros.filter(e => e.tipo === 'compra').length;
+  const sazonais= futuros.filter(e => e.tipo === 'sazonal').length;
+
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card"><div class="stat-num">${futuros.length}</div><div class="stat-label">Eventos Futuros</div></div>
+    <div class="stat-card alert-stat"><div class="stat-num">${alertas.length}</div><div class="stat-label">Próx. 7 dias</div></div>
+    <div class="stat-card"><div class="stat-num">${compras}</div><div class="stat-label">Compras</div></div>
+    <div class="stat-card ok-stat"><div class="stat-num">${sazonais}</div><div class="stat-label">Sazonais</div></div>
+  `;
+
+  const alertEl = document.getElementById('dash-alerts');
+  if (alertas.length === 0) {
+    alertEl.innerHTML = `<div class="empty-state"><span class="es-icon">🟢</span>Nenhum evento nos próximos 7 dias.</div>`;
+  } else {
+    alertEl.innerHTML = alertas.sort((a,b)=>a.data.localeCompare(b.data))
+      .map(ev => buildEventHTML(ev)).join('');
+  }
+
+  const nowMonth = new Date();
+  const mesStr   = formatDate(nowMonth.getFullYear(), nowMonth.getMonth(), 1).substring(0,7);
+  const mesEvs   = eventos.filter(e => e.data.startsWith(mesStr));
+  const mesEl    = document.getElementById('dash-month');
+  if (mesEvs.length === 0) {
+    mesEl.innerHTML = `<div class="empty-state"><span class="es-icon">📭</span>Nenhum evento este mês.</div>`;
+  } else {
+    mesEl.innerHTML = mesEvs.sort((a,b)=>a.data.localeCompare(b.data))
+      .map(ev => buildEventHTML(ev)).join('');
+  }
+}
+
+// ════════════════════════════════════════════
+// DELETAR
+// ════════════════════════════════════════════
+function deleteEvento(id) {
+  if (!confirm('Excluir este evento?')) return;
+  saveEventos(getEventos().filter(e => e.id !== id));
+  renderCalendar();
+  renderFullList();
+  renderDashboard();
+  if (selectedDate) renderDayEvents(selectedDate);
+  showToast('🗑️','Evento excluído.','warn');
+}
+
+// ════════════════════════════════════════════
+// EDITAR
+// ════════════════════════════════════════════
+function openEdit(id) {
+  const ev = getEventos().find(e => e.id === id);
+  if (!ev) return;
+  document.getElementById('edit-id').value         = id;
+  document.getElementById('edit-data').value       = ev.data;
+  document.getElementById('edit-titulo').value     = ev.titulo;
+  document.getElementById('edit-fornecedor').value = ev.fornecedor || '';
+  document.getElementById('edit-produto').value    = ev.produto    || '';
+  document.getElementById('edit-qtd').value        = ev.qtd        || '';
+  document.getElementById('edit-valor').value      = ev.valor      || '';
+  document.getElementById('edit-obs').value        = ev.obs        || '';
+  document.getElementById('modal-edit').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-edit').classList.remove('open');
+}
+function saveEdit() {
+  const id = parseInt(document.getElementById('edit-id').value);
+  const eventos = getEventos().map(e => {
+    if (e.id !== id) return e;
+    return { ...e,
+      data:       document.getElementById('edit-data').value,
+      titulo:     document.getElementById('edit-titulo').value.trim(),
+      fornecedor: document.getElementById('edit-fornecedor').value.trim(),
+      produto:    document.getElementById('edit-produto').value.trim(),
+      qtd:        document.getElementById('edit-qtd').value.trim(),
+      valor:      document.getElementById('edit-valor').value.trim(),
+      obs:        document.getElementById('edit-obs').value.trim(),
+    };
+  });
+  saveEventos(eventos);
+  closeModal();
+  renderCalendar();
+  if (selectedDate) renderDayEvents(selectedDate);
+  showToast('✅','Evento atualizado!','success');
+}
+
+// ════════════════════════════════════════════
+// NOTIFICAÇÕES PUSH
+// ════════════════════════════════════════════
+async function requestNotificationPermission() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    await Notification.requestPermission();
+  }
+}
+
+function scheduleNotification(ev) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const evDate   = new Date(ev.data + 'T08:00:00');
+  const alertDay = new Date(evDate);
+  alertDay.setDate(evDate.getDate() - 1); // 1 dia antes
+  const now  = new Date();
+  const diff = alertDay - now;
+  if (diff > 0) {
+    setTimeout(() => {
+      new Notification(`🔔 Lembrete — Amanhã: ${ev.titulo}`, {
+        body: `${ev.fornecedor ? '🏭 '+ev.fornecedor+' · ' : ''}${ev.produto ? '📦 '+ev.produto : ''}`,
+        icon: './icon-192.png',
+        tag:  `ev-${ev.id}`
+      });
+    }, diff);
+  }
+}
+
+function checkAlertsOnLoad() {
+  const today  = new Date(); today.setHours(0,0,0,0);
+  const tmrw   = new Date(today); tmrw.setDate(today.getDate() + 1);
+  const tmrwStr= formatDate(tmrw.getFullYear(), tmrw.getMonth(), tmrw.getDate());
+
+  const alertados = JSON.parse(sessionStorage.getItem('alertados') || '[]');
+  getEventos().filter(e => e.data === tmrwStr).forEach(ev => {
+    if (alertados.includes(ev.id)) return;
+    setTimeout(() => {
+      showToast(`🔔 Amanhã: ${ev.titulo}`,
+        `${ev.fornecedor ? '🏭 '+ev.fornecedor : ''} ${ev.produto ? '· 📦 '+ev.produto : ''}`,
+        'alert');
+      if ('Notification' in window && Notification.permission === 'granted') {
+        new Notification(`🔔 Amanhã: ${ev.titulo}`, {
+          body: `${ev.fornecedor||''} ${ev.produto||''}`.trim(),
+          tag : `alert-${ev.id}`
+        });
+      }
+    }, 1500);
+    alertados.push(ev.id);
+  });
+  sessionStorage.setItem('alertados', JSON.stringify(alertados));
+}
+
+// ════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════
+function showToast(title, msg, type = 'success') {
+  const container = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  const typeClass = {success:'success-toast', warn:'warn-toast', alert:'alert-toast'}[type]||'';
+  t.className = `toast ${typeClass}`;
+  const icons = {success:'✅', warn:'⚠️', alert:'🔔'};
+  t.innerHTML = `
+    <div class="toast-icon">${icons[type]||'📌'}</div>
+    <div class="toast-body">
+      <div class="toast-title">${title}</div>
+      <div class="toast-msg">${msg}</div>
+    </div>
+    <button class="toast-close" onclick="this.closest('.toast').remove()">✕</button>`;
+  container.appendChild(t);
+  setTimeout(() => t.remove(), type === 'alert' ? 10000 : 3500);
+}
+
+// ════════════════════════════════════════════
+// NAVEGAÇÃO CALENDÁRIO
+// ════════════════════════════════════════════
+document.getElementById('prevMonth').addEventListener('click', () => {
+  currentMonth--;
+  if (currentMonth < 0) { currentMonth = 11; currentYear--; }
+  renderCalendar();
+});
+document.getElementById('nextMonth').addEventListener('click', () => {
+  currentMonth++;
+  if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  renderCalendar();
+});
+
+// ════════════════════════════════════════════
+// DADOS SAZONAIS INICIAIS 2026
+// ════════════════════════════════════════════
+function seedData() {
+  if (localStorage.getItem('superInit2026')) return;
+  const sazonais = [
+    {data:'2026-02-16',titulo:'Carnaval 🎭',tipo:'sazonal',fornecedor:'',produto:'Bebidas, petiscos, descartáveis',qtd:'',valor:'',obs:'Reforçar estoque 4-5 semanas antes'},
+    {data:'2026-04-05',titulo:'Páscoa 🐣',tipo:'sazonal',fornecedor:'',produto:'Ovos de Páscoa, bacalhau, vinhos',qtd:'',valor:'',obs:'Fechar contratos em fevereiro'},
+    {data:'2026-05-10',titulo:'Dia das Mães 💐',tipo:'sazonal',fornecedor:'',produto:'Vinhos, chocolates, kits gourmet',qtd:'',valor:'',obs:'Montar ilhas temáticas'},
+    {data:'2026-06-12',titulo:'Dia dos Namorados 💑',tipo:'sazonal',fornecedor:'',produto:'Espumantes, chocolates, kits',qtd:'',valor:'',obs:''},
+    {data:'2026-08-09',titulo:'Dia dos Pais 👔',tipo:'sazonal',fornecedor:'',produto:'Churrasco, cervejas, whisky',qtd:'',valor:'',obs:''},
+    {data:'2026-10-12',titulo:'Dia das Crianças 🎈',tipo:'sazonal',fornecedor:'',produto:'Chocolates, balas, biscoitos',qtd:'',valor:'',obs:'Antecipação 5-6 semanas'},
+    {data:'2026-10-31',titulo:'Halloween 🎃',tipo:'sazonal',fornecedor:'',produto:'Balas, doces temáticos',qtd:'',valor:'',obs:''},
+    {data:'2026-11-27',titulo:'Black Friday 🖤',tipo:'sazonal',fornecedor:'',produto:'Todas as categorias',qtd:'',valor:'',obs:'Planejar desde outubro'},
+    {data:'2026-12-25',titulo:'Natal 🎄',tipo:'sazonal',fornecedor:'',produto:'Panetone, chester, vinhos, espumantes',qtd:'',valor:'',obs:'Contratos fechados em agosto'},
+    {data:'2026-12-31',titulo:'Réveillon 🥂',tipo:'sazonal',fornecedor:'',produto:'Espumantes, uvas, lentilhas',qtd:'',valor:'',obs:''},
+  ];
+  const ev = getEventos();
+  sazonais.forEach(s => ev.push({id: Date.now()+Math.random(), ...s}));
+  saveEventos(ev);
+  localStorage.setItem('superInit2026','1');
+}
+
+// ════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════
+async function init() {
+  seedData();
+  await requestNotificationPermission();
+  renderCalendar();
+  checkAlertsOnLoad();
+}
+init();
+</script>
+</body>
+</html>
